@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BFC — Biomass Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0&display=block" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --sidebar-bg: #43a047;
+  --sidebar-w: 250px;
+  --sidebar-collapsed-w: 60px;
+  --topbar-h: 52px;
+  --font: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --green: #2e7d32;
+  --green-mid: #2e9d3f;
+  --green-light: #e8f5e9;
+  --border: #e0e0e0;
+  --text: #1f2937;
+  --ink: #161616;
+  --ink-2: #393939;
+  --ink-3: #6f6f6f;
+  --muted: #8d8d8d;
+}
+body { font-family: var(--font); background: #eef2f6; color: var(--ink); }
+
+.ms {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal; font-style: normal; line-height: 1;
+  letter-spacing: normal; text-transform: none; display: inline-block;
+  white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'opsz' 20;
+}
+
+/* ── Shell ── */
+.app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+.topbar {
+  height: var(--topbar-h); background: var(--green);
+  display: flex; align-items: center; padding: 0 20px 0 0;
+  flex-shrink: 0; z-index: 20;
+}
+.topbar-brand {
+  width: var(--sidebar-w); display: flex; align-items: center; gap: 12px;
+  padding: 0 18px; flex-shrink: 0; transition: width 0.25s; overflow: hidden; white-space: nowrap;
+}
+.app.collapsed .topbar-brand { width: var(--sidebar-collapsed-w); }
+.ham-btn { background: none; border: none; cursor: pointer; color: #fff; display: flex; align-items: center; padding: 4px; border-radius: 4px; flex-shrink: 0; }
+.ham-btn:hover { background: rgba(255,255,255,0.12); }
+.brand-name { font-size: 16px; font-weight: 600; color: #fff; transition: opacity 0.2s, width 0.25s; overflow: hidden; white-space: nowrap; }
+.app.collapsed .brand-name { opacity: 0; width: 0; }
+.topbar-center { flex: 1; display: flex; align-items: center; justify-content: center; }
+.topbar-loc { color: rgba(255,255,255,0.9); font-size: 13px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.topbar-loc .ms { font-size: 18px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.topbar-icon { color: rgba(255,255,255,0.85); cursor: pointer; display: flex; align-items: center; }
+.topbar-icon .ms { font-size: 22px; }
+.topbar-icon:hover { color: #fff; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.25); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; cursor: pointer; border: 1.5px solid rgba(255,255,255,0.4); }
+
+.body-row { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Sidebar ── */
+.sidebar {
+  background: var(--sidebar-bg); width: var(--sidebar-w); flex-shrink: 0;
+  display: flex; flex-direction: column; overflow: hidden;
+  transition: width 0.25s; box-shadow: 2px 0 8px rgba(0,0,0,0.12); z-index: 5;
+}
+.app.collapsed .sidebar { width: var(--sidebar-collapsed-w); }
+.sidebar-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.sidebar-scroll::-webkit-scrollbar { width: 4px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+.pinned { padding: 4px 0; }
+.pinned-div { height: 1px; background: rgba(255,255,255,0.12); margin: 2px 12px; }
+.l1-head { height: 44px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; background: rgba(0,0,0,0.15); border-bottom: 1px solid rgba(255,255,255,0.07); white-space: nowrap; overflow: hidden; }
+.l1-head:hover { background: rgba(0,0,0,0.22); }
+.l1-head .lbl { font-size: 12.5px; font-weight: 700; letter-spacing: 0.3px; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+.l1-head .caret { font-size: 10px; opacity: 0.7; transition: transform 0.22s; flex-shrink: 0; }
+.l1.open .l1-head .caret { transform: rotate(180deg); }
+.l1-body { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; background: rgba(0,0,0,0.04); }
+.l1.open .l1-body { max-height: 1600px; }
+.app.collapsed .l1-head { justify-content: center; padding: 0; }
+.app.collapsed .l1-head .lbl, .app.collapsed .l1-head .caret { display: none; }
+.grp-head { height: 34px; padding: 0 18px 0 28px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; white-space: nowrap; }
+.grp-head:hover { background: rgba(255,255,255,0.06); }
+.grp-head .lbl { font-size: 10.5px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: rgba(255,255,255,0.58); }
+.grp-head .caret { font-size: 9px; color: rgba(255,255,255,0.45); transition: transform 0.22s; }
+.grp.open .grp-head .caret { transform: rotate(180deg); }
+.grp-body { max-height: 0; overflow: hidden; transition: max-height 0.28s ease; }
+.grp.open .grp-body { max-height: 800px; }
+.sub-grp-label { padding: 10px 18px 4px 52px; font-size: 10px; font-weight: 600; letter-spacing: 0.7px; text-transform: uppercase; color: rgba(255,255,255,0.38); white-space: nowrap; }
+.item { padding: 9px 16px 9px 52px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: rgba(255,255,255,0.9); cursor: pointer; position: relative; white-space: nowrap; overflow: hidden; }
+.item:hover { background: rgba(255,255,255,0.08); }
+.item.active { background: rgba(255,255,255,0.16); font-weight: 500; }
+.item.active::before { content:''; position:absolute; left:0; top:7px; bottom:7px; width:3px; background:#fff; border-radius:0 3px 3px 0; }
+.item .ico { font-size: 19px; opacity: 0.85; width: 22px; text-align: center; flex-shrink: 0; }
+.item .t { overflow: hidden; text-overflow: ellipsis; }
+.item.home { padding: 11px 16px 11px 18px; font-size: 14px; font-weight: 500; }
+.l1-direct .item { padding-left: 38px; }
+.app.collapsed .item { padding: 10px 0; justify-content: center; }
+.app.collapsed .item .t, .app.collapsed .grp-head, .app.collapsed .sub-grp-label { display: none; }
+.app.collapsed .item::before { display: none; }
+.app.collapsed .l1-body, .app.collapsed .grp-body { max-height: 1600px !important; }
+.app.collapsed .item.home { padding: 11px 0; }
+.logout-zone { flex-shrink: 0; border-top: 1px solid rgba(255,255,255,0.12); padding: 4px 0; }
+.logout-zone .item { opacity: 0.7; padding-left: 18px; }
+.logout-zone .item:hover { opacity: 1; }
+.app.collapsed .logout-zone .item { padding: 10px 0; justify-content: center; }
+
+/* ── Main (single container, two screens swap inside) ── */
+.main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+/* Screen visibility — these two rules are the only thing controlling visibility */
+.screen       { display: none !important; }
+.screen.active { display: flex !important; flex-direction: column; flex: 1; overflow: hidden; }
+
+/* ════════════════════════
+   SCREEN A: DEALS
+════════════════════════ */
+#screen-deals { padding: 24px; overflow-y: auto; background: #eef2f6; }
+#screen-deals.active { display: block !important; }
+
+.card-screen { background: #fff; border-radius: 10px; border: 1px solid var(--border); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.content-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+.content-header h1 { font-size: 20px; font-weight: 600; }
+.create-btn { background: var(--green); color: #fff; border: none; border-radius: 6px; padding: 9px 18px; font-size: 13px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: var(--font); }
+.create-btn:hover { background: #154d2d; }
+.create-btn .ms { font-size: 18px; }
+.toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-bottom: 1px solid var(--border); }
+.filter-btn { border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; cursor: pointer; background: #fff; font-family: var(--font); }
+.filter-btn .ms { font-size: 16px; }
+.filter-count { background: var(--green); color: #fff; border-radius: 50%; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; }
+.search-box { flex: 1; border: 1px solid var(--border); border-radius: 6px; padding: 7px 14px; font-size: 13px; color: #aaa; display: flex; align-items: center; gap: 8px; }
+.search-box .ms { font-size: 17px; color: #bbb; }
+.total-count { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.chip-row { display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--border); }
+.chip { border-radius: 20px; padding: 5px 14px; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; border: none; font-family: var(--font); font-weight: 500; transition: background 0.15s; }
+.chip .ms { font-size: 15px; }
+.chip-all { background: var(--green); color: #fff; }
+.chip-inward { background: #f1f8f2; color: #2e7d32; border: 1px solid #b8dfc8; }
+.chip-outward { background: #eef4fc; color: #185FA5; border: 1px solid #b8d4f0; }
+.chip-transfer { background: #fdf4e7; color: #b45309; border: 1px solid #f0cc90; }
+.chip-status { background: #fff; color: var(--muted); border: 1px solid var(--border); display: flex; align-items: center; gap: 4px; }
+.chip-sep { color: #d0d0d0; margin: 0 2px; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); padding: 10px 16px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+td { padding: 12px 16px; border-bottom: 1px solid #f3f4f6; font-size: 13px; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafafa; }
+.party-link { color: #43a047; font-size: 12.5px; font-weight: 500; }
+.party-sub { color: #aaa; font-size: 11.5px; margin-top: 2px; }
+.badge-active { background: #e8f5e9; color: #43a047; font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+.badge-in    { background: #E8F5E9; color: #2e7d32; font-size: 10.5px; padding: 2px 8px; border-radius: 4px; font-weight: 600; display: inline-block; }
+.badge-out   { background: #E3F2FD; color: #1565C0; font-size: 10.5px; padding: 2px 8px; border-radius: 4px; font-weight: 600; display: inline-block; }
+.badge-transfer { background: #fdf4e7; color: #b45309; font-size: 10.5px; padding: 2px 8px; border-radius: 4px; font-weight: 600; display: inline-block; }
+.deal-id { color: #aaa; font-size: 11.5px; margin-top: 4px; }
+
+/* Create form */
+.form-nav-bar { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+.back-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-family: var(--font); padding: 4px 8px; border-radius: 4px; }
+.back-btn:hover { background: #f3f4f6; color: var(--text); }
+.back-btn .ms { font-size: 20px; }
+.form-content { padding: 24px 32px; max-width: 740px; }
+.form-title { font-size: 20px; font-weight: 600; margin-bottom: 20px; }
+.radio-group { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+.radio-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 20px; cursor: pointer; display: flex; align-items: center; gap: 12px; min-width: 175px; background: #fff; transition: border-color 0.15s; }
+.radio-card:hover { border-color: var(--green); }
+.radio-card.selected { border: 2px solid var(--green); background: #f0f9f4; }
+.radio-outer { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.radio-card.selected .radio-outer { border-color: var(--green); }
+.radio-inner { width: 9px; height: 9px; border-radius: 50%; background: var(--green); display: none; }
+.radio-card.selected .radio-inner { display: block; }
+.radio-label { font-size: 13.5px; font-weight: 500; }
+.radio-hint { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.radio-card.selected .radio-hint { color: #2e7d32; }
+.field-wrap { position: relative; display: flex; align-items: center; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; overflow: hidden; }
+.field-wrap:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(27,94,55,0.08); }
+.field-wrap .field-icon { padding: 0 4px 0 12px; color: var(--muted); display: flex; align-items: center; flex-shrink: 0; }
+.field-wrap .field-icon .ms { font-size: 18px; }
+.field-wrap select.form-field, .field-wrap input.form-field { border: none; border-radius: 0; padding-right: 32px; flex: 1; box-shadow: none !important; }
+.field-wrap .chevron { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); display: flex; }
+.field-wrap .chevron .ms { font-size: 20px; }
+.field-label-wrap { position: relative; }
+.field-label-wrap .field-floating-label { position: absolute; top: -8px; left: 10px; background: #fff; font-size: 11px; color: var(--muted); padding: 0 3px; z-index: 1; }
+.form-divider { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
+.section-title { font-size: 14px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+.section-num { width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.sub-label { font-size: 12px; font-weight: 600; margin-bottom: 10px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-field { width: 100%; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px 13px; font-size: 13px; background: #fff; font-family: var(--font); outline: none; appearance: none; }
+.form-field:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(27,94,55,0.08); }
+.form-field::placeholder { color: #aaa; }
+.form-footer { border-top: 1px solid var(--border); padding: 16px 32px; display: flex; justify-content: flex-end; gap: 10px; background: #fff; }
+.btn-cancel { border: 1px solid var(--border); border-radius: 6px; padding: 10px 24px; font-size: 13px; color: var(--muted); background: #f9fafb; cursor: pointer; font-family: var(--font); font-weight: 500; }
+.btn-cancel:hover { background: #f3f4f6; }
+.btn-save { background: var(--green); color: #fff; border: none; border-radius: 6px; padding: 10px 24px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: var(--font); }
+.btn-save:hover { background: #154d2d; }
+
+/* ════════════════════════
+   SCREEN B: DELIVERY PLANNING
+════════════════════════ */
+#screen-delivery { background: #f4f4f4; }
+
+.proto-bar { background: #1a237e; color: #fff; padding: 7px 24px; font-size: 11.5px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.proto-bar span { opacity: 0.6; }
+.leg { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+.leg-dot { width: 8px; height: 8px; border-radius: 50%; }
+.page-header { background: #fff; border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; flex-shrink: 0; }
+.page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; flex: 1; }
+.btn-add { background: var(--green-mid); color: #fff; border: none; font-size: 13.5px; font-weight: 600; padding: 9px 18px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 7px; font-family: inherit; }
+.btn-add:hover { background: #277e34; }
+.btn-add .ms { font-size: 18px; }
+.filter-bar { background: #fff; border-bottom: 1px solid var(--border); padding: 10px 24px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.cp-select { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--border); border-radius: 6px; padding: 8px 14px; font-size: 13.5px; cursor: pointer; background: #fff; min-width: 280px; font-family: inherit; }
+.cp-name { font-weight: 600; flex: 1; }
+.cp-deal-tag { color: var(--muted); font-size: 13px; }
+.cp-select .ms { font-size: 18px; color: var(--muted); }
+.deal-summary-btn { display: flex; align-items: center; gap: 6px; border: 1.5px solid var(--border); border-radius: 6px; padding: 8px 14px; font-size: 13.5px; font-weight: 500; cursor: pointer; background: #fff; font-family: inherit; }
+.deal-summary-btn .dbadge { background: #e65100; color: #fff; font-size: 10px; font-weight: 700; border-radius: 10px; padding: 1px 6px; margin-left: 2px; }
+.deal-summary-btn .ms { font-size: 18px; color: #e65100; }
+.week-nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.this-week-btn { border: 1.5px solid var(--border); border-radius: 6px; padding: 8px 14px; font-size: 13px; font-weight: 500; background: #fff; cursor: pointer; font-family: inherit; }
+.this-week-btn:hover { background: #f4f4f4; }
+.week-arrow { border: 1.5px solid var(--border); border-radius: 6px; width: 34px; height: 36px; display: grid; place-items: center; cursor: pointer; background: #fff; }
+.week-arrow:hover { background: #f4f4f4; }
+.week-arrow .ms { font-size: 20px; color: var(--ink-2); }
+.week-range { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; padding: 0 4px; color: var(--ink-2); }
+.week-range .ms { font-size: 17px; color: var(--muted); }
+.cal-scroll { flex: 1; overflow-y: auto; }
+.calendar { background: #fff; }
+.cal-week-header { display: grid; grid-template-columns: 140px repeat(7, 1fr); border-bottom: 2px solid var(--border); background: #fff; position: sticky; top: 0; z-index: 10; }
+.cwh-corner { padding: 10px 12px; border-right: 1px solid var(--border); display: flex; align-items: center; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.5px; }
+.cwh-day { padding: 10px 8px; text-align: center; border-right: 1px solid var(--border); }
+.cwh-day .dow { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.4px; text-transform: uppercase; }
+.cwh-day .dom { font-size: 20px; font-weight: 700; color: var(--ink-2); margin-top: 1px; display: inline-block; width: 36px; height: 36px; line-height: 36px; border-radius: 50%; }
+.cwh-day.today { background: #e8f4fd; }
+.cwh-day.today .dom { background: #1565c0; color: #fff; }
+.cwh-day.today .dow { color: #1565c0; }
+.row-group { border-bottom: 2px solid var(--border); }
+.row-head { display: grid; grid-template-columns: 140px 1fr; border-bottom: 1px solid var(--border); }
+.rh-label { padding: 10px 12px; border-right: 1px solid var(--border); display: flex; align-items: center; gap: 7px; }
+.rh-expand { background: none; border: none; cursor: pointer; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.rh-expand .ms { font-size: 18px; }
+.rh-icon { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.rh-icon.planned   { background: #e3f2fd; }
+.rh-icon.confirmed { background: #e8f5e9; }
+.rh-icon.transit   { background: #fff3e0; }
+.rh-icon .ms { font-size: 12px; }
+.rh-text { font-size: 12px; font-weight: 700; letter-spacing: 0.3px; }
+.rh-text.planned   { color: #1565c0; }
+.rh-text.confirmed { color: #2e7d32; }
+.rh-text.transit   { color: #e65100; }
+.rh-meta { padding: 10px 16px; display: flex; align-items: center; gap: 10px; }
+.tag { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; padding: 3px 10px; border-radius: 4px; }
+.tag.draggable  { background: #e3f2fd; color: #1565c0; }
+.tag.action-req { background: #fff3e0; color: #e65100; }
+.tag.read-only  { background: #f4f4f4; color: #6f6f6f; }
+.rh-count { background: #e0e0e0; color: var(--ink-2); font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 12px; }
+.rh-mt  { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.rh-rem { font-size: 13px; color: var(--muted); }
+.cal-row { display: grid; grid-template-columns: 140px repeat(7, 1fr); min-height: 110px; }
+.cal-row-label { border-right: 1px solid var(--border); }
+.cal-cell { padding: 6px 6px 8px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 5px; }
+.cal-cell.today-col { background: #f4f9ff; }
+.dcard { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px 8px 13px; cursor: pointer; position: relative; transition: box-shadow 0.15s, border-color 0.15s; overflow: hidden; }
+.dcard::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+.dcard.planned::before   { background: #1976d2; }
+.dcard.confirmed::before { background: #2e9d3f; }
+.dcard.transit::before   { background: #f57c00; }
+.dcard:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); border-color: #b0b0b0; }
+.dcard.active { border-color: #2e9d3f; box-shadow: 0 0 0 2px rgba(46,157,63,0.25); }
+.dcard-qty  { font-size: 17px; font-weight: 700; display: inline; letter-spacing: -0.5px; }
+.dcard-unit { font-size: 13px; font-weight: 500; color: var(--ink-3); margin-left: 2px; }
+.dcard-id   { font-size: 12px; color: var(--muted); float: right; margin-top: 1px; }
+.dcard-clear { clear: both; }
+.dcard-transporter { font-size: 12px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcard-driver { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dcard-driver.no-driver { color: #da1e28; }
+.show-more { border: 1.5px dashed #c6c6c6; border-radius: 6px; padding: 5px 8px; font-size: 12px; font-weight: 600; color: #0f62fe; cursor: pointer; text-align: center; background: none; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.show-more:hover { background: #e8f0fe; }
+.show-more .ms { font-size: 14px; }
+
+/* ── Delivery modal ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 500; display: none; place-items: center; backdrop-filter: blur(2px); }
+.modal-overlay.show { display: grid; }
+.modal { background: #fff; border-radius: 10px; box-shadow: 0 16px 48px rgba(0,0,0,0.22); width: 560px; max-height: 92vh; overflow-y: auto; animation: modalIn 0.18s ease; }
+@keyframes modalIn { from { opacity:0; transform:translateY(10px) scale(0.98); } to { opacity:1; transform:none; } }
+.modal-head { padding: 20px 24px 16px; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--border); }
+.modal-title-block { flex: 1; }
+.modal-title { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+.modal-id { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.modal-badge { font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 20px; align-self: flex-start; margin-top: 4px; }
+.mb-confirmed { background: #fff3e0; color: #e65100; }
+.mb-transit   { background: #e3f2fd; color: #1565c0; }
+.mb-delivered { background: #e8f5e9; color: #2e7d32; }
+.modal-close { background: none; border: none; cursor: pointer; color: var(--ink-3); padding: 4px; border-radius: 4px; }
+.modal-close:hover { background: #f4f4f4; }
+.modal-close .ms { font-size: 22px; }
+.modal-deal-card { margin: 16px 24px 0; background: #f0faf1; border: 1.5px solid #a8d5b0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; }
+.mdc-left { flex: 1; }
+.mdc-name { font-size: 15px; font-weight: 700; }
+.mdc-sub  { font-size: 13px; color: var(--ink-3); margin-top: 2px; }
+.mdc-rate-label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.5px; text-align: right; }
+.mdc-rate { font-size: 18px; font-weight: 700; color: #2e7d32; text-align: right; }
+.modal-fields { padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.truck-row { display: flex; gap: 6px; align-items: center; }
+.ts { flex: 1; border: 1.5px solid var(--border); border-radius: 6px; height: 44px; display: grid; place-items: center; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--ink-3); transition: border-color 0.12s, background 0.12s; }
+.ts:hover { border-color: var(--green-mid); color: #2e7d32; }
+.ts.sel { border-color: var(--green-mid); background: #f0faf1; color: #2e7d32; }
+.ts-mt { flex: 0.6; border: 1.5px solid var(--border); border-radius: 6px; height: 44px; display: grid; place-items: center; font-size: 14px; font-weight: 600; color: var(--muted); }
+.mfield-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mfield { display: flex; flex-direction: column; gap: 5px; }
+.mfield label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.5px; }
+.mfield input, .mfield select { border: 1.5px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 14px; font-family: inherit; outline: none; color: var(--ink); background: #fff; }
+.mfield input:focus, .mfield select:focus { border-color: var(--green-mid); box-shadow: 0 0 0 2px rgba(46,157,63,0.12); }
+.status-radios { display: flex; align-items: center; gap: 20px; height: 44px; }
+.radio-opt { display: flex; align-items: center; gap: 7px; cursor: pointer; font-size: 14px; font-weight: 500; }
+.radio-opt input { accent-color: var(--green-mid); width: 18px; height: 18px; }
+.action-strip-section { margin: 0 24px 4px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+.btn-primary { background: var(--green-mid); color: #fff; border: none; border-radius: 6px; padding: 11px 22px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.btn-primary:hover { background: #277e34; }
+.btn-ghost { background: none; border: 1.5px solid var(--border); border-radius: 6px; padding: 10px 18px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; color: var(--ink-2); }
+.btn-ghost:hover { background: #f4f4f4; }
+.btn-link { background: none; border: none; color: #0f62fe; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; margin-left: auto; display: flex; align-items: center; gap: 4px; text-decoration: none; }
+.btn-link:hover { text-decoration: underline; }
+.btn-link .ms { font-size: 15px; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-brand">
+      <button class="ham-btn" onclick="toggleSidebar()"><span class="ms" style="font-size:22px">menu</span></button>
+      <span class="brand-name">BiofuelCircle</span>
+    </div>
+    <div class="topbar-center">
+      <div class="topbar-loc">
+        <span class="ms">location_on</span>
+        Gokavaram Biomass Bank, Rajahmundry
+        <span class="ms" style="font-size:18px">expand_more</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-icon"><span class="ms">notifications</span></div>
+      <div class="avatar">G</div>
+    </div>
+  </div>
+
+  <div class="body-row">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-scroll">
+
+        <div class="pinned">
+          <div class="item home" onclick="setActive(this)">
+            <span class="ico ms">home</span><span class="t">Home</span>
+          </div>
+        </div>
+        <div class="pinned-div"></div>
+
+        <div class="l1 l1-direct">
+          <div class="l1-head" onclick="toggleL1(this)"><span class="lbl">Master Data</span><span class="caret">▼</span></div>
+          <div class="l1-body">
+            <div class="item" onclick="setActive(this)"><span class="ico ms">person</span><span class="t">Agri-Partners</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">precision_manufacturing</span><span class="t">Equipments</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">tag</span><span class="t">Crop/Deal Ids</span></div>
+          </div>
+        </div>
+
+        <div class="l1 open">
+          <div class="l1-head" onclick="toggleL1(this)"><span class="lbl">Biomass</span><span class="caret">▼</span></div>
+          <div class="l1-body">
+
+            <div class="grp open">
+              <div class="grp-head" onclick="toggleGrp(this)"><span class="lbl">Deals</span><span class="caret">▼</span></div>
+              <div class="grp-body">
+                <div class="sub-grp-label">Service Deals</div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">handshake</span><span class="t">Aggregation</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">groups</span><span class="t">Labour</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">local_shipping</span><span class="t">Transport</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">build</span><span class="t">Equipment Rental</span></div>
+                <div class="sub-grp-label" style="margin-top:4px">Product Deals</div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">swap_horiz</span><span class="t">Walk-in / Pick-up</span></div>
+                <div class="item active" id="nav-inward-outward" onclick="navTo(this,'deals')">
+                  <span class="ico ms">sync_alt</span><span class="t">Inward / Outward</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grp">
+              <div class="grp-head" onclick="toggleGrp(this)"><span class="lbl">Operations</span><span class="caret">▼</span></div>
+              <div class="grp-body">
+                <div class="item" onclick="setActive(this)"><span class="ico ms">dashboard</span><span class="t">Aggregation Plan</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">calendar_month</span><span class="t">Scheduling</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">folder</span><span class="t">Ledger</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">local_gas_station</span><span class="t">Fuel</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">device_thermostat</span><span class="t">Record Moisture/Temp</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">monitoring</span><span class="t">Heap Temp &amp; Moisture Report</span></div>
+              </div>
+            </div>
+
+            <div class="grp">
+              <div class="grp-head" onclick="toggleGrp(this)"><span class="lbl">Deliveries</span><span class="caret">▼</span></div>
+              <div class="grp-body">
+                <div class="item" id="nav-delivery-plan" onclick="navTo(this,'delivery')">
+                  <span class="ico ms">event</span><span class="t">Delivery Planning</span>
+                </div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">south</span><span class="t">Inward</span></div>
+                <div class="item" onclick="setActive(this)"><span class="ico ms">north</span><span class="t">Outward</span></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="l1 l1-direct">
+          <div class="l1-head" onclick="toggleL1(this)"><span class="lbl">FOM</span><span class="caret">▼</span></div>
+          <div class="l1-body">
+            <div class="item" onclick="setActive(this)"><span class="ico ms">local_shipping</span><span class="t">Deliveries</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">trending_up</span><span class="t">Prospects</span></div>
+          </div>
+        </div>
+
+        <div class="l1 l1-direct">
+          <div class="l1-head" onclick="toggleL1(this)"><span class="lbl">Settlement</span><span class="caret">▼</span></div>
+          <div class="l1-body">
+            <div class="item" onclick="setActive(this)"><span class="ico ms">payments</span><span class="t">Cashflow</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">receipt_long</span><span class="t">Invoices</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">credit_card</span><span class="t">Payments</span></div>
+            <div class="item" onclick="setActive(this)"><span class="ico ms">account_balance</span><span class="t">Settlement View</span></div>
+          </div>
+        </div>
+
+        <div class="l1 l1-direct">
+          <div class="l1-head" onclick="toggleL1(this)"><span class="lbl">Inventory</span><span class="caret">▼</span></div>
+          <div class="l1-body">
+            <div class="item" onclick="setActive(this)"><span class="ico ms">inventory_2</span><span class="t">Stock</span></div>
+          </div>
+        </div>
+
+      </div>
+      <div class="logout-zone">
+        <div class="item"><span class="ico ms">logout</span><span class="t">Logout</span></div>
+      </div>
+    </div>
+
+    <!-- Single main container — screens swap inside here -->
+    <div class="main">
+
+      <!-- ── SCREEN A: Inward / Outward Deals ── -->
+      <div class="screen active" id="screen-deals">
+
+        <!-- List view -->
+        <div class="card-screen" id="view-list">
+          <div class="content-header">
+            <h1>Inward / Outward Deals</h1>
+            <button class="create-btn" onclick="showForm()"><span class="ms">add</span> Create Deal</button>
+          </div>
+          <div class="toolbar">
+            <button class="filter-btn"><span class="ms">filter_list</span> Filters <span class="filter-count">1</span></button>
+            <div class="search-box"><span class="ms">search</span> Deal Id, Seller Name, Buyer Name</div>
+            <div class="total-count">Total Deals: 6</div>
+          </div>
+          <div class="chip-row">
+            <button class="chip chip-all" onclick="setChip(this)">All</button>
+            <button class="chip chip-inward" onclick="setChip(this)"><span class="ms">south</span> Inward</button>
+            <button class="chip chip-outward" onclick="setChip(this)"><span class="ms">north</span> Outward</button>
+            <button class="chip chip-transfer" onclick="setChip(this)"><span class="ms">move_down</span> Stock Transfer</button>
+            <span class="chip-sep">|</span>
+            <button class="chip chip-status">Active <span class="ms" style="font-size:15px">expand_more</span></button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Deal Type / ID</th><th>Seller</th><th>Buyer</th><th>Product</th><th>Qty / Rate</th><th>Start / End Date</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="badge-out">Outward</span><div class="deal-id">1268</div></td>
+                <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">N/A</div></td>
+                <td><div class="party-link">Sanket Mane Company</div><div class="party-sub">N/A</div></td>
+                <td>Rice Straw</td><td>100,000.00 MT<br>₹4,983.00</td><td>20 Feb 2026<br>20 Feb 2044</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge-in">Inward</span><div class="deal-id">3325</div></td>
+                <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">N/A</div></td>
+                <td><div class="party-link">Humming Whale Products</div><div class="party-sub">N/A</div></td>
+                <td>Sugarcane Bagasse</td><td>5,000.00 MT<br>₹3,200.00</td><td>11 May 2026<br>30 Jun 2026</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge-transfer">Stock Transfer</span><div class="deal-id">51ABC312</div></td>
+                <td><div class="party-link">BFC Supply Pvt Ltd</div><div class="party-sub">Barabanki Biomass Bank, UP</div></td>
+                <td><div class="party-link">Reliance CBG</div><div class="party-sub">Reliance CBG Plant Warehouse</div></td>
+                <td>Rice - Straw</td><td>—<br>—</td><td>21 Sep 2025<br>10 Oct 2026</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge-out">Outward</span><div class="deal-id">1136</div></td>
+                <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">123456</div></td>
+                <td><div class="party-link">loc1</div><div class="party-sub">1252765209</div></td>
+                <td>Cotton Stalk</td><td>10,000.00 MT<br>₹1,000.00</td><td>09 Feb 2026<br>09 Feb 2052</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge-in">Inward</span><div class="deal-id">1079</div></td>
+                <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">240904721</div></td>
+                <td><div class="party-link">Reliance Bio Energy Ltd</div><div class="party-sub">12345</div></td>
+                <td>Rice Straw</td><td>7,500.00 MT<br>₹3,000.00</td><td>21 Jan 2026<br>19 Sep 2026</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+              <tr>
+                <td><span class="badge-out">Outward</span><div class="deal-id">1054</div></td>
+                <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">1234</div></td>
+                <td><div class="party-link">Reliance Bio Energy Ltd</div><div class="party-sub">N/A</div></td>
+                <td>Rice Straw</td><td>5,000.00 MT<br>₹3,000.00</td><td>01 Jan 2026<br>03 Jun 2026</td>
+                <td><span class="badge-active">ACTIVE</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Create form -->
+        <div class="card-screen" id="view-form" style="display:none">
+          <div class="form-nav-bar">
+            <button class="back-btn" onclick="showList()"><span class="ms">arrow_back</span> Create Deal</button>
+          </div>
+          <div class="form-content">
+            <div class="form-title">Create Deal</div>
+            <div class="radio-group">
+              <div class="radio-card selected" id="card-inward" onclick="selectType('inward')">
+                <div class="radio-outer"><div class="radio-inner"></div></div>
+                <div><div class="radio-label">Inward Deal</div><div class="radio-hint">Buying from seller</div></div>
+              </div>
+              <div class="radio-card" id="card-outward" onclick="selectType('outward')">
+                <div class="radio-outer"><div class="radio-inner"></div></div>
+                <div><div class="radio-label">Outward Deal</div><div class="radio-hint">Selling to buyer</div></div>
+              </div>
+              <div class="radio-card" id="card-transfer" onclick="selectType('transfer')">
+                <div class="radio-outer"><div class="radio-inner"></div></div>
+                <div><div class="radio-label">Stock Transfer</div><div class="radio-hint">Transfer between parties</div></div>
+              </div>
+            </div>
+            <hr class="form-divider">
+            <!-- Standard parties -->
+            <div id="parties-standard">
+              <div class="section-title"><span class="section-num">1</span> Parties Information</div>
+              <div class="sub-label">Buyer Information</div>
+              <div class="form-row">
+                <input class="form-field" type="text" value="Humming Whale Product Innovations Pvt Ltd" readonly>
+                <input class="form-field" type="text" placeholder="Reference Number (optional)">
+              </div>
+              <div class="form-row">
+                <select class="form-field"><option>Billing Location</option></select>
+                <select class="form-field"><option>Shipping Location</option></select>
+              </div>
+              <div class="sub-label" style="margin-top:14px">Seller Information</div>
+              <div class="form-row">
+                <select class="form-field"><option>Seller</option></select>
+                <input class="form-field" type="text" placeholder="Reference Number (optional)">
+              </div>
+              <div class="form-row">
+                <select class="form-field"><option>Billing Location</option></select>
+                <select class="form-field"><option>Shipping Location</option></select>
+              </div>
+            </div>
+            <!-- Stock transfer parties -->
+            <div id="parties-transfer" style="display:none">
+              <div class="section-title"><span class="section-num">1</span> Parties Information</div>
+              <div class="sub-label">Seller Information</div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Seller</span><div class="field-wrap"><input class="form-field" type="text" value="BFC Supply Pvt Ltd"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Reference Number (optional)</span><div class="field-wrap"><input class="form-field" type="text" value="51ABC312"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Billing Location</span><div class="field-wrap"><span class="field-icon"><span class="ms">location_on</span></span><input class="form-field" type="text" value="Pune, MH"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Shipping Location</span><div class="field-wrap"><span class="field-icon"><span class="ms">location_on</span></span><input class="form-field" type="text" value="23/4, Barabanki Biomass Bank, UP"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+              <div class="sub-label" style="margin-top:14px">Buyer Information</div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Buyer</span><div class="field-wrap"><input class="form-field" type="text" value="Reliance CBG"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Reference Number (optional)</span><div class="field-wrap"><input class="form-field" type="text" value="51ABC312"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Billing Location</span><div class="field-wrap"><span class="field-icon"><span class="ms">location_on</span></span><input class="form-field" type="text" value="Reliance, Ramnagar, UP"><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Shipping Location</span><div class="field-wrap"><span class="field-icon"><span class="ms">location_on</span></span><input class="form-field" type="text" value="Reliance CBG Plant Warehouse, Barabanki..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+            </div>
+            <hr class="form-divider">
+            <div class="section-title"><span class="section-num">2</span> Deal Information</div>
+            <div class="form-row" style="align-items:start;margin-bottom:16px">
+              <div><div class="sub-label" style="margin-bottom:8px">Deal Date</div><div class="field-label-wrap"><span class="field-floating-label">Deal Date</span><div class="field-wrap"><input class="form-field" type="text" placeholder="DD/MM/YYYY"><span class="chevron"><span class="ms">calendar_today</span></span></div></div></div>
+              <div><div class="sub-label" style="margin-bottom:8px">Product</div><div class="field-label-wrap"><span class="field-floating-label">Product</span><div class="field-wrap"><span class="field-icon"><span class="ms">eco</span></span><input class="form-field" type="text" placeholder="Search product..."><span class="chevron"><span class="ms">expand_more</span></span></div></div></div>
+            </div>
+            <div class="sub-label" style="margin-bottom:8px">Duration</div>
+            <div class="form-row">
+              <div class="field-label-wrap"><span class="field-floating-label">Start Date</span><div class="field-wrap"><input class="form-field" type="text" placeholder="DD/MM/YYYY"><span class="chevron"><span class="ms">calendar_today</span></span></div></div>
+              <div class="field-label-wrap"><span class="field-floating-label">End Date</span><div class="field-wrap"><input class="form-field" type="text" placeholder="DD/MM/YYYY"><span class="chevron"><span class="ms">calendar_today</span></span></div></div>
+            </div>
+            <div id="truck-size-row" class="form-row" style="margin-top:12px">
+              <div class="field-label-wrap"><span class="field-floating-label">Truck Size (MT)</span><div class="field-wrap"><span class="field-icon"><span class="ms">local_shipping</span></span><input class="form-field" type="text" placeholder="e.g. 10"></div></div>
+              <div></div>
+            </div>
+            <div id="sections-qty-pricing">
+              <hr class="form-divider">
+              <div class="section-title"><span class="section-num">3</span> Quantity &amp; Quality</div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Unit of Measurement</span><div class="field-wrap"><span class="field-icon"><span class="ms">straighten</span></span><input class="form-field" type="text" placeholder="MT, Quintal..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Total Quantity</span><div class="field-wrap"><span class="field-icon"><span class="ms">scale</span></span><input class="form-field" type="text" placeholder="0.00"></div></div>
+              </div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Quality Specifications</span><div class="field-wrap"><span class="field-icon"><span class="ms">verified</span></span><input class="form-field" type="text" placeholder="Select spec..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Quantity Measured At</span><div class="field-wrap"><span class="field-icon"><span class="ms">monitor_weight</span></span><input class="form-field" type="text" placeholder="Weighbridge, Farm..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+              <hr class="form-divider">
+              <div class="section-title"><span class="section-num">4</span> Pricing &amp; Payment</div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Unit of Measurement</span><div class="field-wrap"><span class="field-icon"><span class="ms">straighten</span></span><input class="form-field" type="text" placeholder="Per MT..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Pricing</span><div class="field-wrap"><span class="field-icon"><span class="ms">currency_rupee</span></span><input class="form-field" type="text" placeholder="0.00"></div></div>
+              </div>
+              <div class="form-row">
+                <div class="field-label-wrap"><span class="field-floating-label">Payment Terms</span><div class="field-wrap"><span class="field-icon"><span class="ms">payments</span></span><input class="form-field" type="text" placeholder="7 days, 30 days..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+                <div class="field-label-wrap"><span class="field-floating-label">Product Tax</span><div class="field-wrap"><span class="field-icon"><span class="ms">receipt_long</span></span><input class="form-field" type="text" placeholder="GST category..."><span class="chevron"><span class="ms">expand_more</span></span></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="form-footer">
+            <button class="btn-cancel" onclick="showList()">Cancel</button>
+            <button class="btn-save" id="saveBtn">Save Inward Deal</button>
+          </div>
+        </div>
+
+      </div><!-- /screen-deals -->
+
+      <!-- ── SCREEN B: Delivery Planning ── -->
+      <div class="screen" id="screen-delivery">
+
+        <div class="proto-bar">
+          <span>Click any card to open modal · States:</span>
+          <div class="leg"><div class="leg-dot" style="background:#1976d2"></div> Planned</div>
+          <div class="leg"><div class="leg-dot" style="background:#2e9d3f"></div> Confirmed</div>
+          <div class="leg"><div class="leg-dot" style="background:#f57c00"></div> In Transit</div>
+          <div class="leg"><div class="leg-dot" style="background:#9c27b0"></div> Awaiting unloading</div>
+        </div>
+
+        <div class="page-header">
+          <div class="page-title">Delivery Planning</div>
+          <button class="btn-add"><span class="ms">add</span> Add Deliveries</button>
+        </div>
+
+        <div class="filter-bar">
+          <div class="cp-select">
+            <span class="ms">search</span>
+            <span class="cp-name">Reliance Industries Limited</span>
+            <span class="cp-deal-tag">• Deal 7567</span>
+            <span class="ms">expand_more</span>
+          </div>
+          <button class="deal-summary-btn">
+            <span class="ms">notifications</span> Deal Summary <span class="dbadge">12</span>
+          </button>
+          <div class="week-nav">
+            <button class="this-week-btn">This Week</button>
+            <button class="week-arrow"><span class="ms">chevron_left</span></button>
+            <div class="week-range"><span class="ms">calendar_today</span> Apr 20 – 26, 2026</div>
+            <button class="week-arrow"><span class="ms">chevron_right</span></button>
+          </div>
+        </div>
+
+        <div class="cal-scroll">
+        <div class="calendar">
+          <div class="cal-week-header">
+            <div class="cwh-corner">WEEK VIEW</div>
+            <div class="cwh-day"><div class="dow">MON</div><div class="dom">20</div></div>
+            <div class="cwh-day"><div class="dow">TUE</div><div class="dom">21</div></div>
+            <div class="cwh-day"><div class="dow">WED</div><div class="dom">22</div></div>
+            <div class="cwh-day today"><div class="dow">THU</div><div class="dom">23</div><div style="font-size:9px;font-weight:700;color:#1565c0;letter-spacing:0.3px;margin-top:1px">TODAY</div></div>
+            <div class="cwh-day"><div class="dow">FRI</div><div class="dom">24</div></div>
+            <div class="cwh-day"><div class="dow">SAT</div><div class="dom">25</div></div>
+            <div class="cwh-day"><div class="dow">SUN</div><div class="dom">26</div></div>
+          </div>
+
+          <!-- PLANNED -->
+          <div class="row-group">
+            <div class="row-head">
+              <div class="rh-label">
+                <button class="rh-expand"><span class="ms">expand_less</span></button>
+                <div class="rh-icon planned"><span class="ms" style="color:#1976d2">calendar_today</span></div>
+                <span class="rh-text planned">PLANNED</span>
+              </div>
+              <div class="rh-meta">
+                <div class="tag draggable">DRAGGABLE</div>
+                <div class="rh-count">9 Deliveries</div>
+                <div class="rh-mt">170 MT</div>
+                <div class="rh-rem">0 MT remaining</div>
+              </div>
+            </div>
+            <div class="cal-row">
+              <div class="cal-row-label cal-cell"></div>
+              <div class="cal-cell"></div>
+              <div class="cal-cell">
+                <div class="dcard planned" onclick="openModal('135114','planned-pending','135114')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135114</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+              </div>
+              <div class="cal-cell">
+                <div class="dcard planned" onclick="openModal('135117','planned-pending','135117')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135117</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+                <div class="dcard planned" onclick="openModal('135118','planned-pending','135118')"><span class="dcard-qty">25</span><span class="dcard-unit">MT</span><span class="dcard-id">135118</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+              </div>
+              <div class="cal-cell today-col">
+                <div class="dcard planned" onclick="openModal('135120','planned-pending','135120')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135120</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+                <div class="dcard planned" onclick="openModal('135121','planned-pending','135121')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135121</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+                <div class="show-more"><span class="ms">expand_more</span> Show (3) more</div>
+              </div>
+              <div class="cal-cell">
+                <div class="dcard planned" onclick="openModal('135123','planned-pending','135123')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135123</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+              </div>
+              <div class="cal-cell">
+                <div class="dcard planned" onclick="openModal('135125','planned-pending','135125')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135125</span><div class="dcard-clear"></div><div class="dcard-transporter">—</div><div class="dcard-driver no-driver">No driver</div></div>
+              </div>
+              <div class="cal-cell"></div>
+            </div>
+          </div>
+
+          <!-- CONFIRMED -->
+          <div class="row-group">
+            <div class="row-head">
+              <div class="rh-label">
+                <button class="rh-expand"><span class="ms">expand_less</span></button>
+                <div class="rh-icon confirmed"><span class="ms" style="color:#2e9d3f">check_circle</span></div>
+                <span class="rh-text confirmed">CONFIRMED</span>
+              </div>
+              <div class="rh-meta">
+                <div class="tag action-req">ACTION REQUIRED</div>
+                <div class="rh-count">9 Deliveries</div>
+                <div class="rh-mt">180 MT</div>
+              </div>
+            </div>
+            <div class="cal-row">
+              <div class="cal-row-label cal-cell"></div>
+              <div class="cal-cell"></div>
+              <div class="cal-cell">
+                <div class="dcard confirmed" onclick="openModal('135108','awaiting-loading','135108','GreenHaul Carriers','Santhosh • 7082282572')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135108</span><div class="dcard-clear"></div><div class="dcard-transporter">GreenHaul Carriers</div><div class="dcard-driver">Santhosh • 7082282572</div></div>
+                <div class="dcard confirmed" onclick="openModal('135109','awaiting-loading','135109','BFC Transport Agency')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135109</span><div class="dcard-clear"></div><div class="dcard-transporter">BFC Transport Agency</div><div class="dcard-driver no-driver">No driver</div></div>
+                <div class="show-more"><span class="ms">expand_more</span> Show (4) more</div>
+              </div>
+              <div class="cal-cell">
+                <div class="dcard confirmed" onclick="openModal('135115','awaiting-unloading','135115','Reliance Industries Limi...','Ramesh Kumar • 98450...')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135115</span><div class="dcard-clear"></div><div class="dcard-transporter">Reliance Industries Limi...</div><div class="dcard-driver">Ramesh Kumar • 98450...</div></div>
+                <div class="dcard confirmed" onclick="openModal('135116','awaiting-unloading','135116','Sunrise Logistics','Prakash Rao • 9632108745')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135116</span><div class="dcard-clear"></div><div class="dcard-transporter">Sunrise Logistics</div><div class="dcard-driver">Prakash Rao • 9632108745</div></div>
+              </div>
+              <div class="cal-cell today-col">
+                <div class="dcard confirmed" onclick="openModal('135119','complete','135119','BFC Transport Agency')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135119</span><div class="dcard-clear"></div><div class="dcard-transporter">BFC Transport Agency</div><div class="dcard-driver no-driver">No driver</div></div>
+              </div>
+              <div class="cal-cell"></div><div class="cal-cell"></div><div class="cal-cell"></div>
+            </div>
+          </div>
+
+          <!-- IN TRANSIT -->
+          <div class="row-group">
+            <div class="row-head">
+              <div class="rh-label">
+                <button class="rh-expand"><span class="ms">expand_less</span></button>
+                <div class="rh-icon transit"><span class="ms" style="color:#f57c00">local_shipping</span></div>
+                <span class="rh-text transit">IN TRANSIT</span>
+              </div>
+              <div class="rh-meta">
+                <div class="tag read-only">READ-ONLY</div>
+                <div class="rh-count">9 Deliveries</div>
+                <div class="rh-mt">55 MT</div>
+              </div>
+            </div>
+            <div class="cal-row">
+              <div class="cal-row-label cal-cell"></div>
+              <div class="cal-cell"></div><div class="cal-cell"></div>
+              <div class="cal-cell">
+                <div class="dcard transit" onclick="openModal('135105','awaiting-unloading','135105','Reliance Industries Limi...','Vijay Reddy • 7082282572')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135105</span><div class="dcard-clear"></div><div class="dcard-transporter">Reliance Industries Limi...</div><div class="dcard-driver">Vijay Reddy • 7082282572</div></div>
+                <div class="dcard transit" onclick="openModal('135106','awaiting-unloading','135106','Reliance Industries Limi...','Ramesh Kumar • 98450...')"><span class="dcard-qty">20</span><span class="dcard-unit">MT</span><span class="dcard-id">135106</span><div class="dcard-clear"></div><div class="dcard-transporter">Reliance Industries Limi...</div><div class="dcard-driver">Ramesh Kumar • 98450...</div></div>
+              </div>
+              <div class="cal-cell today-col"></div>
+              <div class="cal-cell"></div><div class="cal-cell"></div><div class="cal-cell"></div>
+            </div>
+          </div>
+
+        </div>
+        </div>
+      </div><!-- /screen-delivery -->
+
+    </div><!-- /main -->
+  </div><!-- /body-row -->
+</div><!-- /app -->
+
+<!-- Delivery Modal -->
+<div class="modal-overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title-block">
+        <div class="modal-title" id="modal-title">DELIVERY : 135115</div>
+        <div class="modal-id">Reliance Industries Limited • Deal 7567 • Rice Straw</div>
+      </div>
+      <div class="modal-badge mb-confirmed" id="modal-badge">CONFIRMED</div>
+      <button class="modal-close" onclick="closeModal()"><span class="ms">close</span></button>
+    </div>
+    <div class="modal-deal-card">
+      <div class="mdc-left"><div class="mdc-name">Reliance Industries Limited</div><div class="mdc-sub">Deal 7567 • Rice Straw</div></div>
+      <div><div class="mdc-rate-label">RATE</div><div class="mdc-rate">₹2,689/MT</div></div>
+    </div>
+    <div class="modal-fields">
+      <div>
+        <div style="font-size:11px;font-weight:700;color:#8d8d8d;letter-spacing:0.5px;margin-bottom:8px">TRUCK SIZE</div>
+        <div class="truck-row">
+          <div class="ts" onclick="selTs(this)">5</div><div class="ts" onclick="selTs(this)">10</div>
+          <div class="ts" onclick="selTs(this)">15</div><div class="ts sel" onclick="selTs(this)">20</div>
+          <div class="ts" onclick="selTs(this)">25</div><div class="ts-mt">MT</div>
+        </div>
+      </div>
+      <div class="mfield-row">
+        <div class="mfield"><label>DATE</label><input type="date" value="2026-04-23"></div>
+        <div class="mfield"><label>STATUS</label><div class="status-radios"><label class="radio-opt"><input type="radio" name="mst" value="planned"> Planned</label><label class="radio-opt"><input type="radio" name="mst" value="confirmed" checked> Confirmed</label></div></div>
+      </div>
+      <div class="mfield"><label>TRANSPORTER</label><input type="text" id="m-transporter" value="Reliance Industries Limited"></div>
+      <div class="mfield-row">
+        <div class="mfield"><label>TRUCK NUMBER</label><input type="text" value="NL01AK0897"></div>
+        <div class="mfield"><label>DRIVER NAME</label><input type="text" id="m-driver" value="Ramesh Kumar"></div>
+      </div>
+      <div class="mfield"><label>PHONE</label><input type="text" id="m-phone" value="9845012345"></div>
+    </div>
+    <div class="action-strip-section" id="action-strip"></div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary">Save Changes</button>
+      <a class="btn-link" href="inward_delivery_detail_v2.html" target="_blank">Full delivery detail <span class="ms">open_in_new</span></a>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Sidebar */
+function toggleSidebar() { document.getElementById('app').classList.toggle('collapsed'); }
+function autoCollapse() {
+  const app = document.getElementById('app');
+  if (window.innerWidth < 800) app.classList.add('collapsed');
+  else app.classList.remove('collapsed');
+}
+window.addEventListener('resize', autoCollapse);
+autoCollapse();
+function toggleL1(h) { h.parentElement.classList.toggle('open'); }
+document.querySelectorAll('.grp-head').forEach(h =>
+  h.addEventListener('click', e => { e.stopPropagation(); h.parentElement.classList.toggle('open'); })
+);
+function setActive(el) {
+  document.querySelectorAll('.item.active').forEach(a => a.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* Screen switching */
+function navTo(navEl, screen) {
+  setActive(navEl);
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + screen).classList.add('active');
+}
+
+/* Deals */
+function showForm() { document.getElementById('view-list').style.display='none'; document.getElementById('view-form').style.display='block'; }
+function showList() { document.getElementById('view-form').style.display='none'; document.getElementById('view-list').style.display='block'; }
+function selectType(type) {
+  ['inward','outward','transfer'].forEach(t =>
+    document.getElementById('card-'+t).className = 'radio-card'+(t===type?' selected':'')
+  );
+  const isT = type==='transfer';
+  document.getElementById('parties-standard').style.display = isT?'none':'block';
+  document.getElementById('parties-transfer').style.display = isT?'block':'none';
+  document.getElementById('truck-size-row').style.display = isT?'none':'grid';
+  document.getElementById('sections-qty-pricing').style.display = isT?'none':'block';
+  document.getElementById('saveBtn').textContent = {inward:'Save Inward Deal',outward:'Save Outward Deal',transfer:'Create Stock Transfer Deal'}[type];
+}
+function setChip(el) {
+  document.querySelectorAll('.chip-all,.chip-inward,.chip-outward,.chip-transfer').forEach(c => { c.style.background=''; c.style.color=''; c.style.border=''; });
+  if (el.classList.contains('chip-all'))      { el.style.background='var(--green)'; el.style.color='#fff'; }
+  else if (el.classList.contains('chip-inward'))   { el.style.background='#1B5E37'; el.style.color='#fff'; el.style.border='none'; }
+  else if (el.classList.contains('chip-outward'))  { el.style.background='#185FA5'; el.style.color='#fff'; el.style.border='none'; }
+  else if (el.classList.contains('chip-transfer')) { el.style.background='#b45309'; el.style.color='#fff'; el.style.border='none'; }
+}
+
+/* Delivery modal */
+function dataTag(label, done) {
+  return done
+    ? `<span style="display:inline-flex;align-items:center;gap:5px;background:#e8f5e9;border-radius:6px;padding:6px 12px;font-size:13px;font-weight:600;color:#2e7d32"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 12.5l6 6L20 6" stroke="#2e7d32" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>${label}</span>`
+    : `<span style="display:inline-flex;align-items:center;gap:5px;background:#f4f4f4;border-radius:6px;padding:6px 12px;font-size:13px;font-weight:500;color:#8d8d8d"><span>—</span>${label}</span>`;
+}
+const STRIPS = {
+  'planned-pending':    { badge:'PLANNED',    cls:'mb-confirmed', html:()=>`<div style="background:#f9f9f9;border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;margin-bottom:4px"><div style="display:flex;gap:8px;flex-wrap:wrap">${dataTag('Loading',false)}${dataTag('Unloading',false)}</div></div>` },
+  'awaiting-loading':   { badge:'CONFIRMED',  cls:'mb-confirmed', html:()=>`<div style="background:#f9f9f9;border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;margin-bottom:4px"><div style="display:flex;gap:8px;flex-wrap:wrap">${dataTag('Loading',false)}${dataTag('Unloading',false)}</div></div>` },
+  'awaiting-unloading': { badge:'IN TRANSIT', cls:'mb-transit',   html:()=>`<div style="background:#f9f9f9;border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;margin-bottom:4px"><div style="display:flex;gap:8px;flex-wrap:wrap">${dataTag('Loading',true)}${dataTag('Unloading',false)}</div></div>` },
+  'complete':           { badge:'DELIVERED',  cls:'mb-delivered', html:()=>`<div style="background:#f9f9f9;border:1px solid #e0e0e0;border-radius:8px;padding:14px 16px;margin-bottom:4px"><div style="display:flex;gap:8px;flex-wrap:wrap">${dataTag('Loading',true)}${dataTag('Unloading',true)}</div></div>` }
+};
+function openModal(delivId, state, id, transporter, driver) {
+  document.querySelectorAll('.dcard.active').forEach(c => c.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('modal-title').textContent = 'DELIVERY : ' + delivId;
+  const s = STRIPS[state];
+  const badge = document.getElementById('modal-badge');
+  badge.textContent = s.badge; badge.className = 'modal-badge ' + s.cls;
+  document.getElementById('action-strip').innerHTML = s.html();
+  if (transporter) document.getElementById('m-transporter').value = transporter;
+  if (driver) { const p=driver.split(' • '); document.getElementById('m-driver').value=p[0]||''; if(p[1]) document.getElementById('m-phone').value=p[1]; }
+  document.getElementById('overlay').classList.add('show');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('show'); document.querySelectorAll('.dcard.active').forEach(c=>c.classList.remove('active')); }
+function handleOverlayClick(e) { if(e.target===document.getElementById('overlay')) closeModal(); }
+function selTs(el) { el.closest('.truck-row').querySelectorAll('.ts').forEach(t=>t.classList.remove('sel')); el.classList.add('sel'); }
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+</script>
+</body>
+</html>
